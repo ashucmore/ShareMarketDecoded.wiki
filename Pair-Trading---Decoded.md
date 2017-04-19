@@ -1,8 +1,9 @@
 ---
-title: "Share Price Comparison - Pairs Traiding"
+title: "Share Price Comparison - Pairs Trading"
 author: "Ashutosh More"
 date: "April 10, 2017"
 output: html_document
+always_allow_html: yes
 ---
 
 ```{r setup, include=FALSE}
@@ -13,9 +14,85 @@ knitr::opts_chunk$set(
 )
 ```
 
-<h2>
-Pairs Trading: Correlation
-</h2>
+<h1>What is Pairs Trading?</h1>
+Pairs trading is a market-neutral trading strategy that matches a long position with a short position in a pair of highly correlated instruments such as two stocks, exchange-traded funds (ETFs), currencies, commodities or options. 
+Pairs traders wait for weakness in the correlation, and then go long on the under-performer while simultaneously going short on the over-performer, closing the positions as the relationship returns to its statistical norm.
+
+<h1>Now lets solve this myth!</h1>
+Now loading all required packages and data from a data file, here path will vary as per your environment where you have copied this attached data file.
+
+```{r}
+library(dplyr)
+library(plyr)
+library(plotly)
+
+HPCL_Data=read.csv("D:\\Ashutosh\\Personal\\study\\R-Language\\Share-Prices\\OIL-GAS\\01-04-2013-TO-31-03-2014HINDPETROALLN.csv")
+str(HPCL_Data)
+HPCL_Data$Date2 <- as.Date(as.character(HPCL_Data$Date), "%d-%b-%y")
+
+```
+
+
+<h3>Historical Stock Prices are Time Series data</h3>
+<h4>Determine Stationarity in Time Series Data (As Time Series data should be stationary in order to use it for any prediction, otherwise we cannot use that time series data for prediction) - Graphical Way</h4>
+
+We inspect HPCL share prices over time, whether they are non-stationary, if in ACF plot, if there is a small decay, then its a sign that our time series is non-stationary in nature.
+
+
+```{r}
+HPCL_BPCL_series<-ts(HPCL_Data$HPCL)
+plot(HPCL_BPCL_series,col="red")
+
+acf(HPCL_BPCL_series,col="blue")
+pacf(HPCL_BPCL_series)
+```
+
+We inspect BPCL share prices over time, whether they are non-stationary, if in ACF plot, if there is a small decay, then its a sign that our time series is non-stationary in nature.
+
+```{r}
+HPCL_BPCL_series<-ts(HPCL_Data$BPCL)
+plot(HPCL_BPCL_series,col="red")
+acf(HPCL_BPCL_series,col="blue")
+pacf(HPCL_BPCL_series)
+```
+
+<h4>Do Differencing</h4>
+So question is how many times Should Time Series Be Differenced to make it  Stationary? 
+
+```{r}
+
+#install.packages("forecast")
+library(forecast)
+ndiffs(HPCL_BPCL_series) # gives 2
+gdpdiff2<-diff(HPCL_BPCL_series,differences=ndiffs(HPCL_BPCL_series) )
+plot(gdpdiff2,col="red")
+acf(gdpdiff2, col="blue")
+```
+
+So in this case, stationarity is achieved using 1 order difference
+
+
+<h4>Determine Stationarity in Time Series Data - Statistical Way</h4>
+```{r}
+
+library(urca)
+df<-ur.df(HPCL_BPCL_series,lag=0)
+summary(df)
+
+```
+Since value of Test Statistics is greater than 5% critical value, we conclude that time series is non-stationary.
+
+Then we do differencing and check these statistics, again
+```{r}
+gdpdiff2<-diff(HPCL_BPCL_series,differences=ndiffs(HPCL_BPCL_series) )
+df<-ur.df(gdpdiff2,lag=0)
+summary(df)
+
+```
+OK, now since value of Test-statistics is less than 5% critical value, we conclude that after one level of differencing TS is now stationary.
+
+
+<h4>Correlation</h4>
 
 Correlation is a term from linear regression analysis that describes the strength of the relationship between a dependent variable and an independent variable. Central to pairs trading is the idea that if the two stocks (or other instruments) are correlated enough, any changes in correlation may be followed by a reversion to the pair’s mean trend, creating a profit opportunity. For example, stock A and stock B are highly correlated. If the correlation weakens temporarily – stock A moves up and stock B moves down – a pairs trader might exploit this divergence by shorting stock A (the over-performing issue) and going long on stock B (the under-performing issue). If the stocks revert to the statistical mean, the trader can profit.
 
@@ -28,14 +105,6 @@ Correlation measures the relationship between two instruments. We can see from F
 
 ```
 ```{r}
-library(dplyr)
-library(plyr)
-library(plotly)
-
-HPCL_Data=read.csv("D:\\Ashutosh\\Personal\\study\\R-Language\\Share-Prices\\OIL-GAS\\01-04-2013-TO-31-03-2014HINDPETROALLN.csv")
-str(HPCL_Data)
-HPCL_Data$Date2 <- as.Date(as.character(HPCL_Data$Date), "%d-%b-%y")
-
 plot_ly(HPCL_Data) %>%
   add_lines(alpha = 1, x = ~Date2, y = ~HPCL, name = "HPCL", line=list (color='Green')) %>%
   add_lines(alpha = 1,x = ~Date2, y = ~BPCL, name = "BPCL", line=list (color='Red'))  %>%
